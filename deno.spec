@@ -50,6 +50,7 @@ BuildRequires:	pkgconfig(zlib)
 BuildRequires:	pkgconfig(libzstd)
 BuildRequires:	pkgconfig(protobuf)
 BuildRequires:  pkgconfig(libunwind-llvm)
+BuildRequires:  pkgconfig(glib-2.0)
 
 %description
 Deno is a simple, modern and secure runtime for JavaScript and TypeScript
