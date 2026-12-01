@@ -43,6 +43,7 @@ BuildRequires:	ninja
 BuildRequires:	python
 BuildRequires:	rust-packaging
 BuildRequires:  rustfmt
+BuildRequires:  egl-devel
 BuildRequires:	pkgconfig(lcms2)
 BuildRequires:	pkgconfig(libffi)
 BuildRequires:	pkgconfig(sqlite3)
@@ -51,6 +52,10 @@ BuildRequires:	pkgconfig(libzstd)
 BuildRequires:	pkgconfig(protobuf)
 BuildRequires:  pkgconfig(libunwind-llvm)
 BuildRequires:  pkgconfig(glib-2.0)
+BuildRequires:  pkgconfig(dbus-1)
+BuildRequires:  pkgconfig(libdeflate)
+BuildRequires:  pkgconfig(liblzma)
+BuildRequires:  pkgconfig(wayland-egl)
 
 %description
 Deno is a simple, modern and secure runtime for JavaScript and TypeScript
