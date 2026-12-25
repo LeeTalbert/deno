@@ -1,22 +1,22 @@
 # git clone https://github.com/denoland/rusty_v8.git rusty_v8
 # cd rusty_v8
-# git checkout v150.4.0
+# git checkout v158.0.0
 # git submodule update --init --recursive
 # rm -rf .git*
 # cd ..
-# tar -cJvf rusty_v8-150.4.0.tar.xz rusty_v8
+# tar -cJvf rusty_v8-158.0.0.tar.xz rusty_v8
 # git clone https://github.com/denoland/deno.git deno
 # cd deno
-# git checkout v2.9.8
+# git checkout v2.9.10
 # cargo vendor
 # rm -rf .git*
 # cd ..
 # tar -cJvf deno-VERSION-vendor.tar.xz deno
 
-%global rusty_v8_ver 150.4.0
+%global rusty_v8_ver 158.0.0
 
 Name:		deno
-Version:	2.9.8
+Version:	2.9.10
 Release:	1
 Summary:	A secure runtime for JavaScript and TypeScript
 License:	MIT
@@ -25,13 +25,6 @@ URL:		https://deno.com
 # See git clone/checkout instructions above to create both source archives
 Source0:	%{name}-%{version}-vendor.tar.xz
 Source1:	rusty_v8-%{rusty_v8_ver}.tar.xz
-# All patches are applied to rusty_v8
-Patch:		compiler-rt-adjust-paths.patch
-Patch:		deno-2.9.6-rust-system.patch
-Patch:      rusty_v8-150.4.0-use-system-rust.patch
-Patch:      rusty_v8-150.4.0-add-public-deps.patch
-Patch:      rusty_v8-150.4.0-gn-edit-public-deps.patch
-Patch:      rusty_v8-150.4.0-skip-aarch64-debian-sysroot.patch
 
 BuildRequires:	bindgen
 BuildRequires:	cmake
@@ -66,7 +59,6 @@ built on the V8 JavaScript engine and the Rust programming language.
 %setup -q -a1 -n %{name}
 
 pushd rusty_v8
-%autopatch -p1
 mkdir -p third_party/rust-toolchain/bin
 ln -s %{_bindir}/rustc third_party/rust-toolchain/bin/rustc
 popd
@@ -106,15 +98,38 @@ EOF
 export CFLAGS="${CFLAGS/_FORTIFY_SOURCE=3/_FORTIFY_SOURCE=2}"
 export CXXFLAGS="${CXXFLAGS/_FORTIFY_SOURCE=3/_FORTIFY_SOURCE=2}"
 
-_clang_major=$(clang -dumpversion | cut -d. -f1)
 _rustc_version=$(rustc --version | awk '{print $2}')
+
+# Chromium's GN looks for the compiler builtins and the clang headers at
+#   $clang_base_path/lib/clang/<ver>/{include,lib/<upstream-triple>/}
+# OpenMandriva ships them in /usr/lib64/clang/<ver>/ and names the triple
+# *-openmandriva-linux-gnu.  Build a staging root so every path GN derives
+# from clang_base_path resolves.
+_host_triple=$(clang -dumpmachine)                        # x86_64-openmandriva-linux-gnu
+_upstream_triple=$(echo "$_host_triple" | sed 's/-openmandriva-/-unknown-/')
+_clang_res=$(clang -print-resource-dir)                   # /usr/lib64/clang/23
+_clang_ver=${_clang_res##*/}                              # 23
+_clang_major=$_clang_ver
+
+_clang_root=%{_builddir}/clang-root
+rm -rf "$_clang_root"
+mkdir -p "$_clang_root/bin" "$_clang_root/lib/clang/$_clang_ver/lib"
+ln -s "$(readlink -f %{_bindir}/clang)"   "$_clang_root/bin/clang"
+ln -s "$(readlink -f %{_bindir}/clang++)" "$_clang_root/bin/clang++"
+ln -s "$_clang_res/include"               "$_clang_root/lib/clang/$_clang_ver/include"
+for _d in "$_clang_res"/lib/*/; do
+    _b=$(basename "$_d")
+    [ "$_b" = "$_host_triple" ] && _b=$_upstream_triple
+    ln -sfn "$_d" "$_clang_root/lib/clang/$_clang_ver/lib/$_b"
+done
 
 export CC=clang CXX=clang++ AR=%{_bindir}/ar NM=nm
 export BUILD_CC=clang BUILD_CXX=clang++ BUILD_AR=%{_bindir}/ar BUILD_NM=nm
 export V8_FROM_SOURCE=1
-export CLANG_BASE_PATH=/usr
+export CLANG_BASE_PATH="$_clang_root"
 export GN=%{_bindir}/gn
 export NINJA=%{_bindir}/ninja
+export LIBCLANG_PATH=%{_libdir}
 
 # GN's bindgen action resolves the bindgen/rustfmt binaries from
 # $rust_bindgen_root/bin and libclang from $rust_bindgen_root/lib.
